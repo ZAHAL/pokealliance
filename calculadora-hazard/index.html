@@ -85,7 +85,7 @@
   .handle:active{ cursor: grabbing; }
   .swap{ padding: 6px 8px; font-size: 12px; }
   .mon.picked .swap{ background: var(--gold); color: var(--on-accent); border-color: var(--gold); }
-  .mon-row{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mon-row{ display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 6px; }
   .mon-row label{ display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-faint); }
   .mon-row input, .mon-row select, .mon-top input{ padding: 6px 8px; font-size: 13px; }
   .checks{ display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-muted); }
@@ -175,9 +175,6 @@
       <label class="field">Runa de ataque
         <select id="rune"></select>
       </label>
-      <label class="field">Precisão
-        <input type="number" id="precision" min="0" step="5" placeholder="não considerar">
-      </label>
       <label class="field">Seu nível agora
         <input type="number" id="level" min="1" step="1">
       </label>
@@ -205,7 +202,7 @@
         </label>
         <label class="field">Ganho por nível (%)
           <input type="number" id="levelPct" min="0" step="0.01">
-          <span class="hint">Ainda sem medição: 0.</span>
+          <span class="hint">0,14%: média dos 6 do nível 473 → 479.</span>
         </label>
         <label class="field">Dano por 1% de medalha (%)
           <input type="number" id="medalEff" min="0" step="0.01">
@@ -281,26 +278,28 @@ const RUNES = [
   {name:'Runa 5', bonus:'+10%', color:'var(--r5)'},
 ];
 const MAX_BOOST = 85;
-// Medido no nível 473 (26/11/2026). A ordem define as duplas: [0,1], [2,3], [4,5].
+// Medido no nível 479 (01/12/2026). A ordem define as duplas: [0,1], [2,3], [4,5].
 const DEFAULT_TEAM = [
-  {name:'Smeargle (grass)', dmg:303, boost:26, measuredWithBerry:true,  useBerry:true},
-  {name:'Shiny Tangrowth',  dmg:301, boost:25, measuredWithBerry:true,  useBerry:true},
-  {name:'Shiny Gogoat',     dmg:296, boost:25, measuredWithBerry:true,  useBerry:true},
-  {name:'Meganium',         dmg:293, boost:23, measuredWithBerry:false, useBerry:false},
-  {name:'Tangrowth',        dmg:283.2, boost:23, measuredWithBerry:false, useBerry:false},
-  {name:'Gogoat',           dmg:282, boost:22, measuredWithBerry:false, useBerry:false},
+  {name:'Smeargle (grass)', dmg:306, boost:26, prec:39, measuredWithBerry:true,  useBerry:true},
+  {name:'Shiny Tangrowth',  dmg:292, boost:25, prec:22, measuredWithBerry:false, useBerry:false},
+  {name:'Shiny Gogoat',     dmg:299, boost:25, prec:23, measuredWithBerry:true,  useBerry:true},
+  {name:'Meganium',         dmg:296, boost:23, prec:23, measuredWithBerry:false, useBerry:false},
+  {name:'Tangrowth',        dmg:285, boost:23, prec:23, measuredWithBerry:false, useBerry:false},
+  {name:'Gogoat',           dmg:284, boost:22, prec:23, measuredWithBerry:false, useBerry:false},
 ].map(m => ({...m, boostSim: m.boost}));
-const DEFAULT_LEVEL = 473;
+const DEFAULT_LEVEL = 479;
+// 473 → 479 (mesmo boost e medalhas): os 6 subiram em média 0,85% → ~0,14% por nível.
+const DEFAULT_LEVEL_PCT = 0.14;
 const DEFAULT_BERRY = +((298/287 - 1) * 100).toFixed(2); // 3.83
 const DEFAULT_BOOST_PCT = 0.5;
 const DEFAULT_MEDAL = 1.4;     // 7 medalhas × 0,2%
 // Tangrowth: 280.004 sem medalhas, 283.179 com 1,4% → cada 1% de medalha dá ~0,81% de dano.
 const DEFAULT_MEDAL_EFF = +((283179/280004 - 1) / 1.4 * 100).toFixed(3);
-const KEY = 'pka-hazard-calc-v4';
+const KEY = 'pka-hazard-calc-v5';
 
 function defaults(){
-  return {team: structuredClone(DEFAULT_TEAM), rune:0, precision:'', berryPct:DEFAULT_BERRY,
-    level:DEFAULT_LEVEL, levelSim:DEFAULT_LEVEL, levelPct:0, boostPct:DEFAULT_BOOST_PCT, medalNow:DEFAULT_MEDAL, medalSim:DEFAULT_MEDAL, medalEff:DEFAULT_MEDAL_EFF, refDuo:0};
+  return {team: structuredClone(DEFAULT_TEAM), rune:0, berryPct:DEFAULT_BERRY,
+    level:DEFAULT_LEVEL, levelSim:DEFAULT_LEVEL, levelPct:DEFAULT_LEVEL_PCT, boostPct:DEFAULT_BOOST_PCT, medalNow:DEFAULT_MEDAL, medalSim:DEFAULT_MEDAL, medalEff:DEFAULT_MEDAL_EFF, refDuo:0};
 }
 function load(){
   try{
@@ -334,19 +333,22 @@ function dmgOf(m, berry = m.useBerry, boost = m.boostSim){
 }
 // Dano exigido "efetivo": nunca menor que o do hazard anterior (corrige os erros da imagem).
 function need(h, r){ let v = 0; for(let k = 0; k <= h; k++) v = Math.max(v, NEED[k][r]); return v; }
-function precisionOk(h){
-  if(state.precision === '' || state.precision == null) return true;
-  return Number(state.precision) >= NEED[h][6];
+// Precisão: cada pokémon da dupla precisa ter a precisão do hazard, então vale a menor.
+// Campo vazio = não considera aquele pokémon.
+function duoPrec(i, j, team = state.team){
+  const v = [team[i], team[j]].map(m => m.prec).filter(x => x !== '' && x != null && !Number.isNaN(Number(x))).map(Number);
+  return v.length ? Math.min(...v) : Infinity;
 }
-function hazardFor(dmg, r){
+function precisionOk(h, prec = Infinity){ return prec >= NEED[h][6]; }
+function hazardFor(dmg, r, prec = Infinity){
   let best = -1;
-  for(let h = 0; h < NEED.length; h++) if(dmg >= need(h, r) && precisionOk(h)) best = h;
+  for(let h = 0; h < NEED.length; h++) if(dmg >= need(h, r) && precisionOk(h, prec)) best = h;
   return best;
 }
-function nextGoal(dmg, r){
-  const cur = hazardFor(dmg, r);
+function nextGoal(dmg, r, prec = Infinity){
+  const cur = hazardFor(dmg, r, prec);
   for(let h = cur + 1; h < NEED.length; h++){
-    if(!precisionOk(h)) return {h, blocked:true, prec: NEED[h][6]};
+    if(!precisionOk(h, prec)) return {h, blocked:true, prec: NEED[h][6]};
     if(dmg < need(h, r)) return {h, missing: Math.max(0.1, need(h, r) - dmg)};
   }
   return null;
@@ -372,7 +374,8 @@ function duoInfo(d, team = state.team){
   const [i, j] = duoIdx(d);
   const dmg = dmgOf(team[i]) + dmgOf(team[j]);
   const now = (Number(team[i].dmg)||0) + (Number(team[j].dmg)||0);
-  return {d, i, j, dmg, now, hz: RUNES.map((_, r) => hazardFor(dmg, r))};
+  const prec = duoPrec(i, j, team);
+  return {d, i, j, dmg, now, prec, hz: RUNES.map((_, r) => hazardFor(dmg, r, prec))};
 }
 const duoName = info => `${state.team[info.i].name} + ${state.team[info.j].name}`;
 const hzLabel = h => h < 0 ? '—' : h;
@@ -420,7 +423,7 @@ function swap(a, b){
 function renderSettings(){
   $('rune').innerHTML = RUNES.map((r, i) => `<option value="${i}">${r.name} (${r.bonus})</option>`).join('');
   $('rune').value = state.rune;
-  for(const k of ['precision','level','levelSim','berryPct','levelPct','boostPct','medalNow','medalSim','medalEff']) $(k).value = state[k];
+  for(const k of ['level','levelSim','berryPct','levelPct','boostPct','medalNow','medalSim','medalEff']) $(k).value = state[k];
 }
 const boostOpts = sel => Array.from({length: MAX_BOOST + 1}, (_, b) => `<option value="${b}" ${b===sel?'selected':''}>+${b}</option>`).join('');
 function monOutHTML(m){
@@ -439,6 +442,7 @@ function monHTML(m, i){
     <div class="mon-row">
       <label>Boost agora<input type="number" id="boost-${i}" data-f="boost" value="${m.boost}" min="0" max="${MAX_BOOST}" step="1"></label>
       <label>Simular boost<select id="boostSim-${i}" data-f="boostSim">${boostOpts(m.boostSim)}</select></label>
+      <label>Precisão<input type="number" id="prec-${i}" data-f="prec" value="${m.prec ?? ''}" min="0" step="1" placeholder="—"></label>
     </div>
     <div class="checks">
       <label title="O dano digitado já foi medido com a berry ativa"><input type="checkbox" data-f="measuredWithBerry" ${m.measuredWithBerry?'checked':''}> medido c/ berry</label>
@@ -451,7 +455,7 @@ function ladderHTML(info){
   const r = state.rune, h = info.hz[r];
   const lo = need(0, r) - 25, hi = need(NEED.length - 1, r) + 10;
   const x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
-  const ng = nextGoal(info.dmg, r);
+  const ng = nextGoal(info.dmg, r, info.prec);
   const label = k => k === 0 || k === NEED.length - 1 || k === h || (ng && k === ng.h) || k % 5 === 0;
   let ticks = '', labels = '';
   for(let k = 0; k < NEED.length; k++){
@@ -466,7 +470,7 @@ function ladderHTML(info){
     ${labels}</div>`;
 }
 function duoNextHTML(info){
-  const r = state.rune, h = info.hz[r], ng = nextGoal(info.dmg, r);
+  const r = state.rune, h = info.hz[r], ng = nextGoal(info.dmg, r, info.prec);
   if(!ng) return 'Passa do Hazard 17.';
   if(ng.blocked) return `O Hazard ${ng.h} pede precisão <b>${ng.prec}</b>.`;
   const parts = [`Faltam <b>${fmt(ng.missing)}</b> pro <b>H${ng.h}</b>`];
@@ -507,8 +511,9 @@ function duoHTML(d){
 function teamPlan(){
   const r = state.rune, th = teamHz(r), target = th + 1;
   if(target >= NEED.length) return {th, done:true};
-  if(!precisionOk(target)) return {th, target, prec: NEED[target][6]};
   const ds = [0,1,2].map(d => duoInfo(d));
+  const lacking = ds.filter(x => !precisionOk(target, x.prec));
+  if(lacking.length) return {th, target, prec: NEED[target][6], lacking: lacking.flatMap(x => [x.i, x.j]).filter(k => Number(state.team[k].prec) < NEED[target][6]).map(k => state.team[k].name)};
   const rune = RUNES.findIndex((_, rr) => rr > r && Math.min(...ds.map(x => x.hz[rr])) >= target);
   const boosts = []; let total = 0, possible = true;
   if(pct(state.boostPct) > 0){
@@ -526,7 +531,7 @@ function renderTeamBar(){
   const p = teamPlan(), r = state.rune;
   let txt;
   if(p.done) txt = 'O time já passa do Hazard 17.';
-  else if(p.prec != null) txt = `O Hazard ${p.target} pede precisão <b>${p.prec}</b>.`;
+  else if(p.prec != null) txt = `O Hazard ${p.target} pede precisão <b>${p.prec}</b>. Falta precisão em: ${esc(p.lacking.join(', '))}.`;
   else {
     const parts = [`Para o time fazer o <b>H${p.target}</b>: ${p.short.map(x => `Dupla ${x.d+1} precisa de +${fmt(x.miss)}`).join(', ')}.`];
     if(p.rune > 0) parts.push(`Com a <b>${RUNES[p.rune].name}</b> todas chegam.`);
@@ -581,7 +586,7 @@ function renderTips(){
     const missing = [info.i, info.j].filter(k => !state.team[k].useBerry);
     if(!missing.length) continue;
     const withB = [info.i, info.j].reduce((s, k) => s + dmgOf(state.team[k], true), 0);
-    const hB = hazardFor(withB, r);
+    const hB = hazardFor(withB, r, info.prec);
     if(hB > info.hz[r]) tips.push({cls:'berry', html:`Berry em <b>${esc(missing.map(k => state.team[k].name).join(' e '))}</b> leva a Dupla ${info.d+1} de H${hzLabel(info.hz[r])} para <b>H${hB}</b> (${fmt(withB)}).${weakCount > 1 ? ' O time só sobe quando as outras duplas mais fracas também chegarem.' : ' Isso sobe o time.'}`});
   }
   // Berry sobrando: dupla que faz o mesmo hazard sem berry.
@@ -589,15 +594,18 @@ function renderTips(){
     const using = [info.i, info.j].filter(k => state.team[k].useBerry);
     if(!using.length) continue;
     const noB = [info.i, info.j].reduce((s, k) => s + dmgOf(state.team[k], false), 0);
-    if(hazardFor(noB, r) === info.hz[r] && info.hz[r] >= 0) tips.push({cls:'berry', html:`A Dupla ${info.d+1} faz H${info.hz[r]} mesmo <b>sem berry</b> (${fmt(noB)}). Dá pra guardar a berry.`});
+    if(hazardFor(noB, r, info.prec) === info.hz[r] && info.hz[r] >= 0) tips.push({cls:'berry', html:`A Dupla ${info.d+1} faz H${info.hz[r]} mesmo <b>sem berry</b> (${fmt(noB)}). Dá pra guardar a berry.`});
   }
   if(!tips.some(t => t.cls === 'berry') && state.team.some(m => !m.useBerry))
     tips.push({cls:'berry', html:`Pôr berry em quem ainda não tem não sobe nenhuma das duplas que limitam o time com a ${RUNES[r].name}.`});
 
   // Precisão.
   const topH = Math.max(...ds.map(x => x.hz[r]));
-  if(state.precision === '' || state.precision == null){
-    if(topH >= 5) tips.push({cls:'warn', html:`A partir do Hazard 5 a tabela pede precisão (H${topH} pede ${NEED[topH][6]}). Preencha sua precisão lá em cima para a conta considerar.`});
+  const precCap = h => { let c = -1; for(let k = 0; k < NEED.length && NEED[k][6] <= h; k++) c = k; return c; };
+  const minPrec = Math.min(...ds.map(x => x.prec));
+  if(Number.isFinite(minPrec)){
+    const cap = precCap(minPrec), limits = th + 1 < NEED.length && ds.some(x => x.hz[r] === th && !precisionOk(th + 1, x.prec));
+    tips.push({cls: limits ? 'warn' : '', html:`Precisão: a menor do time é <b>${minPrec}</b>, que libera até o <b>H${cap}</b>${cap + 1 < NEED.length ? ` (o H${cap+1} pede ${NEED[cap+1][6]})` : ''}. ${limits ? 'É a precisão que está segurando o time.' : 'Hoje quem segura o time é o dano, não a precisão.'}`});
   }
   const perBoost = state.team.map(m => `${esc(m.name)} ${fmt(boostGain(m))}`).join(', ');
   if(pct(state.boostPct) > 0) tips.push({cls:'rune', html:`Cada +1 de boost vale mais ou menos: ${perBoost}. As pedras altas custam mais, então o quadro sugere subir primeiro quem está com boost mais baixo.`});
@@ -614,9 +622,9 @@ function renderRef(){
   const head = `<tr><th>Hazard</th>${RUNES.map(x => `<th><span class="rune-dot" style="background:${x.color}"></span>${x.name}</th>`).join('')}<th>Precisão</th></tr>`;
   const rows = NEED.map((row, h) => `<tr><td><b>${h}</b></td>${row.slice(0,6).map((v, rr) => {
       const typo = h > 0 && v <= NEED[h-1][rr];
-      const hit = dmg >= need(h, rr) && precisionOk(h);
+      const hit = dmg >= need(h, rr) && precisionOk(h, ds[Number(sel.value)].prec);
       return `<td class="${hit?'hit':''} ${rr===r?'cur-col':''} ${typo?'typo':''}" ${typo?'title="Parece erro na tabela original"':''}>${v}k</td>`;
-    }).join('')}<td class="${precisionOk(h)?'':'dim'}">${row[6]}</td></tr>`).join('');
+    }).join('')}<td class="${precisionOk(h, ds[Number(sel.value)].prec)?'':'dim'}">${row[6]}</td></tr>`).join('');
   $('ref').innerHTML = `<thead>${head}</thead><tbody>${rows}</tbody>`;
 }
 
@@ -640,7 +648,7 @@ function refreshNumbers(){
 
 // ---------- Eventos ----------
 $('rune').addEventListener('change', e => { state.rune = +e.target.value; render(); });
-for(const k of ['precision','level','levelSim','berryPct','levelPct','boostPct','medalNow','medalSim','medalEff']){
+for(const k of ['level','levelSim','berryPct','levelPct','boostPct','medalNow','medalSim','medalEff']){
   $(k).addEventListener('input', e => {
     const old = state[k];
     state[k] = e.target.value;
@@ -664,6 +672,7 @@ duosEl.addEventListener('input', e => {
   }
   else if(f === 'boostSim') m.boostSim = clampBoost(e.target.value);
   else if(f === 'dmg') m.dmg = Number(e.target.value);
+  else if(f === 'prec') m.prec = e.target.value === '' ? '' : Number(e.target.value);
   else m[f] = e.target.value;
   refreshNumbers();
 });
