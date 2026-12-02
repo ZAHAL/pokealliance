@@ -1,0 +1,197 @@
+<title>Talentos Tier 2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, um caderno de farm de jogo
+   IDEA o próprio painel de talentos do PKA: painéis navy, botão azul, cadeado dourado
+   PICTURE a "sacola": todas as moedas que a árvore pede, com tenho/preciso e o que falta
+   COLOUR navy do jogo, azul do botão, dourado do cadeado, verde pronto, coral faltando
+   TYPE Poppins (títulos e números) + Inter
+   LAYOUT topo com título, progresso e liberação do tier; sacola larga; talentos em lista */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f8,#0e1a2e);--panel:light-dark(#ffffff,#162741);--panel2:light-dark(#f4f7fb,#1c3050);
+--line:light-dark(#d5deea,#2a4266);--ink:light-dark(#0f1d33,#e8eef8);--mute:light-dark(#53647d,#9fb0c8);
+--blue:light-dark(#1d6fc0,#2f8be0);--blueink:#fff;--gold:light-dark(#9a6a00,#f3c24b);
+--ok:light-dark(#127a4a,#4cd18f);--okbg:light-dark(#e3f6ec,#123a2c);--bad:light-dark(#c2362f,#ff7a70);--badbg:light-dark(#fbe7e5,#3d1c22);
+--warn:light-dark(#8a5b00,#f3c24b);--warnbg:light-dark(#fdf2d8,#3a2f12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-block:24px 56px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1,h2,.num{font-family:Poppins,Inter,sans-serif}
+h1{font-size:clamp(28px,4.4vw,42px);line-height:1.05;letter-spacing:-.02em;margin:0}
+h2{font-size:20px;margin:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.tab{font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:var(--blueink)}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.prog{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.big{font-size:44px;line-height:1;font-weight:700}
+.big small{font-size:20px;color:var(--mute)}
+.bar{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px;color:var(--mute)}
+.stats b{color:var(--ink);font-family:Poppins,sans-serif;font-size:18px;display:block}
+.tier label{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
+.tier input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+.cost{font-size:28px;font-weight:700;color:var(--gold);white-space:nowrap}
+.field{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.field input{font:16px Inter,sans-serif;width:12em;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.pill{display:inline-block;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.p-ok{background:var(--okbg);color:var(--ok)}.p-bad{background:var(--badbg);color:var(--bad)}.p-warn{background:var(--warnbg);color:var(--warn)}
+section{margin-top:22px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 13px Inter,sans-serif;padding:7px 12px;border:0;background:var(--panel);color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:8px}
+.coin{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;border-left:4px solid var(--bad)}
+.coin.ok{border-left-color:var(--ok)}
+.coin img{width:44px;height:44px;image-rendering:pixelated;border-radius:50%}
+.coin .nm{font-weight:600;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.coin .nm em{font-style:normal;color:var(--mute);font-weight:500}
+.qty{grid-column:1/-1;display:flex;align-items:center;gap:4px}
+.qty button{width:28px;height:28px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:700 16px Inter;cursor:pointer;line-height:1}
+.qty input{flex:1;width:3em;font:600 15px Inter;text-align:center;padding:3px 2px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.qty .of{font-size:13px;color:var(--mute);white-space:nowrap}
+.lack{font-size:13px;font-weight:600;color:var(--bad)}.ok .lack{color:var(--ok)}
+.tal{display:grid;gap:10px}
+.t{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.t.done{opacity:.62}
+.t h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.t .n{color:var(--mute);font-family:Poppins,sans-serif;margin-right:6px}
+.reqs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.r{position:relative;width:46px}
+.r img{width:46px;height:46px;image-rendering:pixelated;border-radius:50%;display:block}
+.r span{position:absolute;right:-4px;bottom:-4px;font:700 12px Inter;padding:1px 5px;border-radius:7px;background:var(--bad);color:#fff;white-space:nowrap}
+.r.ok span{background:var(--ok)}
+.act{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.btn{font:600 14px Inter,sans-serif;padding:9px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.why{font-size:12px;color:var(--gold);max-width:16em;text-align:right}
+.note{color:var(--mute);font-size:13px;margin-top:20px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.t{grid-template-columns:minmax(0,1fr)}.act{flex-direction:row;align-items:center;flex-wrap:wrap}.why{text-align:left}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+  <h1>Talentos Tier 2</h1>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div id="view"></div>
+  <p class="note">Sprites recortados dos seus prints. Nomes com "?" eu identifiquei pelo desenho e posso ter errado; a moeda é a da imagem. "Concluir" desconta as moedas do que você tem, "Desfazer" devolve. Salvo só neste navegador.</p>
+</div>
+
+<script>
+{
+const SPR = /*SPRITES*/{};
+
+// Nomes das moedas ("?" = identificado pelo desenho, conferir)
+const NOME = {beedrill:"Beedrill",rhyhorn:"Rhyhorn",kangaskhan:"Kangaskhan?",clefairy:"Clefairy",golduck:"Golduck?",graveler:"Graveler",jolteon:"Jolteon",item_verde:"Item verde",
+pidgey:"Pidgey?",chansey:"Chansey",tangela:"Tangela",eevee:"Eevee",kakuna:"Kakuna",nidoran_m:"Nidoran♂",persian:"Persian?",psyduck:"Psyduck",geodude:"Geodude",nidorino:"Nidorino",tentacool:"Tentacool",haunter:"Haunter",gengar:"Gengar",vaporeon:"Vaporeon",
+bulbasaur:"Bulbasaur",spearow:"Spearow",magnemite:"Magnemite",exeggcute:"Exeggcute",starmie:"Starmie",mr_mime:"Mr. Mime",pidgeotto:"Pidgeotto?",seadra:"Seadra",poliwhirl:"Poliwhirl",ivysaur:"Ivysaur",gosma:"Gosma rosa",espinho:"Espinho branco",
+golbat:"Golbat",poliwrath:"Poliwrath",magneton:"Magneton",electrode:"Electrode",raichu:"Raichu?",aerodactyl:"Aerodactyl?",graveto:"Graveto marrom"};
+
+const SHINY_R = "Pokémon de qualquer tipo que você derrotar: {p}% mais chance de shiny no respawn. Soma com o Shiny Charm do elemento.";
+const SHINY_C = "Pokémon shiny tier 1: +5% de chance de captura, com qualquer bola. Soma com os talentos de captura do elemento.";
+const HP = "Seu personagem ganha 500 pontos de vida máxima.";
+
+const ARVORES = [
+ {id:"pers-t2", nome:"Personagem · Tier 2", custo:50000000, talentos:[
+  {txt:SHINY_R.replace("{p}",4), req:{beedrill:2,rhyhorn:2,kangaskhan:2,clefairy:1,golduck:1,graveler:1,jolteon:1,item_verde:4}},
+  {txt:SHINY_R.replace("{p}",3), req:{beedrill:1,rhyhorn:1,kangaskhan:1,clefairy:2,golduck:2,graveler:2,jolteon:1,item_verde:3}},
+  {txt:SHINY_R.replace("{p}",3), req:{beedrill:2,rhyhorn:2,kangaskhan:1,clefairy:1,golduck:1,graveler:1,jolteon:2,item_verde:3}},
+  {txt:SHINY_C, req:{pidgey:1,chansey:1,tangela:1,eevee:1,kakuna:1,nidoran_m:1,persian:1,psyduck:1,geodude:1,nidorino:1,item_verde:5}},
+  {txt:SHINY_C, req:{pidgey:1,chansey:1,tangela:1,eevee:1,kakuna:1,nidoran_m:1,tentacool:1,haunter:1,gengar:1,vaporeon:1,item_verde:5}},
+  {txt:HP, req:{bulbasaur:1,spearow:1,magnemite:1,exeggcute:1,starmie:1,mr_mime:1,pidgeotto:1,seadra:1,poliwhirl:1,ivysaur:1,gosma:1000,espinho:1000}},
+  {txt:HP, req:{bulbasaur:1,spearow:1,magnemite:1,exeggcute:1,golbat:1,poliwrath:1,magneton:1,electrode:1,raichu:1,aerodactyl:1,gosma:1000,graveto:1000}},
+ ]},
+ {id:"elem", nome:"Elemento", custo:0, talentos:[]},
+];
+
+// O que você tinha no print do inventário (moedas que aparecem nos talentos)
+const INICIAL = {bulbasaur:2,spearow:1,exeggcute:1,clefairy:1,eevee:1,gengar:1,starmie:1,mr_mime:1,pidgeotto:1,seadra:1,ivysaur:1,pidgey:1,nidorino:1};
+
+const KEY="pka-talentos-v1";
+let st;
+try{st=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){st=null}
+if(!st) st={aba:"pers-t2",tenho:{...INICIAL},feito:{},liberado:{},saldo:{},filtro:"todas"};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const fmt=n=>Number(n).toLocaleString("pt-BR");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const has=k=>st.tenho[k]||0;
+const nm=k=>{const n=NOME[k]||k;return n.endsWith("?")?`${esc(n.slice(0,-1))}<em>?</em>`:esc(n)};
+
+function calc(a){
+  const feito=st.feito[a.id]||{};
+  const precisa={};
+  a.talentos.forEach((t,i)=>{if(!feito[i])for(const k in t.req)precisa[k]=(precisa[k]||0)+t.req[k]});
+  const ordem=[];a.talentos.forEach(t=>{for(const k in t.req)if(!ordem.includes(k))ordem.push(k)});
+  return {feito,precisa,ordem};
+}
+
+function render(){
+  document.getElementById("tabs").innerHTML=ARVORES.map(a=>`<button class="tab" role="tab" aria-selected="${a.id===st.aba}" data-aba="${a.id}">${esc(a.nome)}</button>`).join("");
+  const a=ARVORES.find(x=>x.id===st.aba)||ARVORES[0];
+  const v=document.getElementById("view");
+  if(!a.talentos.length){v.innerHTML=`<div class="card empty"><h2>Talentos do elemento</h2><p>Ainda sem dados. Mande os prints desta árvore (texto de cada talento, moedas e custo para liberar) que eu adiciono aqui do mesmo jeito.</p></div>`;return}
+  const {feito,precisa,ordem}=calc(a);
+  const nFeito=a.talentos.filter((_,i)=>feito[i]).length, tot=a.talentos.length;
+  const lib=!!st.liberado[a.id], saldo=st.saldo[a.id]??"";
+  const faltaGold=Math.max(0,a.custo-(+saldo||0));
+  const chaves=ordem.filter(k=>precisa[k]);
+  const okTipos=chaves.filter(k=>has(k)>=precisa[k]).length;
+  const moedasFalta=chaves.filter(k=>!/item_verde|gosma|espinho|graveto/.test(k)).reduce((s,k)=>s+Math.max(0,precisa[k]-has(k)),0);
+  const prontos=a.talentos.filter((t,i)=>!feito[i]&&pode(t)).length;
+
+  let html=`<div class="top">
+   <div class="card"><div class="prog"><div class="big num">${nFeito}<small> / ${tot}</small></div><div>talentos feitos<br><span class="pill ${prontos?"p-ok":"p-warn"}">${prontos} com moedas prontas</span></div></div>
+    <div class="bar"><i style="width:${tot?nFeito/tot*100:0}%"></i></div>
+    <div class="stats"><div><b>${okTipos}/${chaves.length}</b>tipos completos</div><div><b>${fmt(moedasFalta)}</b>moedas de Pokémon faltando</div></div></div>
+   <div class="card tier"><label><input type="checkbox" id="lib" ${lib?"checked":""}> Tier liberado</label>
+    <div class="cost num" style="margin-top:8px">${fmt(a.custo)}</div>
+    ${lib?`<span class="pill p-ok">Liberado</span>`:`<div class="field"><span>Tenho</span><input id="saldo" inputmode="numeric" placeholder="0" value="${esc(saldo)}"></div>
+    <div style="margin-top:8px">${saldo===""?`<span class="pill p-warn">Custo para liberar</span>`:faltaGold?`<span class="pill p-bad">Faltam ${fmt(faltaGold)}</span>`:`<span class="pill p-ok">Já dá para liberar</span>`}</div>`}</div>
+  </div>`;
+
+  const lista=chaves.filter(k=>st.filtro==="todas"||has(k)<precisa[k]);
+  html+=`<section><div class="head"><h2>O que a árvore ainda pede</h2><div class="seg">
+    <button data-f="todas" aria-pressed="${st.filtro==="todas"}">Tudo</button><button data-f="falta" aria-pressed="${st.filtro==="falta"}">Só o que falta</button></div></div>
+   <div class="bag">${lista.length?lista.map(k=>{const p=precisa[k],h=has(k),f=Math.max(0,p-h);return `<div class="coin ${f?"":"ok"}"><img src="${SPR[k]}" alt="">
+     <div><div class="nm">${nm(k)}</div><div class="lack">${f?"falta "+fmt(f):"completo"}</div></div>
+     <div class="qty"><button data-d="-1" data-k="${k}" aria-label="menos">−</button><input data-k="${k}" inputmode="numeric" value="${h}" aria-label="tenho"><span class="of">/ ${fmt(p)}</span><button data-d="1" data-k="${k}" aria-label="mais">+</button></div></div>`}).join(""):`<div class="card empty" style="grid-column:1/-1">Nada faltando aqui.</div>`}</div></section>`;
+
+  html+=`<section><div class="head"><h2>Talentos</h2></div><div class="tal">${a.talentos.map((t,i)=>{
+    const d=!!feito[i], ok=pode(t);
+    const why=d?"":!lib?"Libere o tier primeiro":ok?"":"Faltam moedas";
+    return `<div class="t ${d?"done":""}"><div><h3><span class="n">${i+1}</span>${esc(t.txt)}</h3>
+     <div class="reqs">${Object.entries(t.req).map(([k,q])=>`<div class="r ${d||has(k)>=q?"ok":""}" title="${esc(NOME[k]||k)}: tenho ${fmt(has(k))} de ${fmt(q)}"><img src="${SPR[k]}" alt="${esc(NOME[k]||k)}"><span>${d?"✓":fmt(Math.min(has(k),q))+"/"+fmt(q)}</span></div>`).join("")}</div></div>
+     <div class="act">${d?`<span class="pill p-ok">Feito</span><button class="btn ghost" data-undo="${i}">Desfazer</button>`:`<button class="btn" data-do="${i}" ${lib&&ok?"":"disabled"}>Concluir</button>${why?`<div class="why">${why}</div>`:`<div class="why" style="color:var(--ok)">Pronto para fazer</div>`}`}</div></div>`}).join("")}</div></section>`;
+  v.innerHTML=html;
+}
+function pode(t){for(const k in t.req)if(has(k)<t.req[k])return false;return true}
+const cur=()=>ARVORES.find(x=>x.id===st.aba)||ARVORES[0];
+const setQ=(k,n)=>{st.tenho[k]=Math.max(0,Math.floor(+n||0));save();render()};
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button,input");if(!b)return;
+  if(b.dataset.aba){st.aba=b.dataset.aba;save();render()}
+  else if(b.dataset.f){st.filtro=b.dataset.f;save();render()}
+  else if(b.dataset.d){setQ(b.dataset.k,has(b.dataset.k)+(+b.dataset.d))}
+  else if(b.dataset.do!==undefined){const a=cur(),t=a.talentos[+b.dataset.do];if(!pode(t))return;
+    for(const k in t.req)st.tenho[k]=has(k)-t.req[k];(st.feito[a.id]??={})[b.dataset.do]=1;save();render()}
+  else if(b.dataset.undo!==undefined){const a=cur(),t=a.talentos[+b.dataset.undo];
+    for(const k in t.req)st.tenho[k]=has(k)+t.req[k];delete st.feito[a.id][b.dataset.undo];save();render()}
+  else if(b.id==="lib"){st.liberado[cur().id]=b.checked;save();render()}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.matches(".qty input"))setQ(t.dataset.k,t.value);
+  else if(t.id==="saldo"){st.saldo[cur().id]=t.value.replace(/\D/g,"");save();render()}
+});
+render();
+}
+</script>
